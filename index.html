@@ -1643,7 +1643,7 @@ const pair=(()=>{
   open.dataset.state=mode
   open.textContent=mode==='warn'?'同期！':mode==='ok'?'同期中':'同期'
   stop.hidden=!room
-  start.textContent=token?'この端末を連携する':room?'別の端末を追加':'QRコードを表示'
+  start.textContent=!box.hidden?'QRコードを再発行':token?'この端末を連携する':room?'別の端末を追加':'QRコードを表示'
  }
  function persist(){localStorage.aipriQueue=JSON.stringify([...pending])}
  function draw(){
@@ -1716,14 +1716,14 @@ const pair=(()=>{
   const key=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
   const ref=api.doc(store,'invites',key)
   await api.setDoc(ref,{room,created:api.serverTimestamp()})
-  link=location.origin+location.pathname+'#pair='+key
+  link=location.origin+location.pathname+'?sync=1#pair='+key
   const canvas=document.getElementById('pairQR'),m=makePairQR(link),ctx=canvas.getContext('2d')
   canvas.width=canvas.height=(m.length+8)*8
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#18142a'
   m.forEach((row,y)=>row.forEach((v,x)=>{if(v)ctx.fillRect((x+4)*8,(y+4)*8,8,8)}))
-  box.hidden=false;copy.textContent='連携リンクをコピー';start.textContent='QRコードを再発行'
+  box.hidden=false;copy.textContent='連携リンクをコピー';report()
   help.textContent='もう一方の端末で読み取り、「この端末を連携する」を押してください。'
-  const expire=()=>{hideInvite();help.textContent='有効期限が切れました。再発行してください。'}
+  const expire=()=>{hideInvite();report();help.textContent='有効期限が切れました。再発行してください。'}
   timer=setTimeout(expire,600000)
   inviteWatch=api.onSnapshot(ref,s=>{if(s.data()?.claimed){hideInvite();help.textContent='端末を連携しました。';report()}},expire)
  }
