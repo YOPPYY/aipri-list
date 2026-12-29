@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function member(room) {
+   return request.auth != null && (request.auth.uid == room || exists(/databases/$(database)/documents/rooms/$(room)/members/$(request.auth.uid)));
+  }
+  match /invites/{token} {
+   allow get: if request.auth != null && resource.data.created + duration.value(10,'m') > request.time;
+   allow create: if token.matches('^[a-f0-9]{48}$') && request.resource.data.keys().hasOnly(['room','created']) && member(request.resource.data.room) && request.resource.data.created == request.time;
+   allow update: if request.auth != null && !('claimed' in resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed']) && request.resource.data.claimed == request.auth.uid && resource.data.created + duration.value(10,'m') > request.time;
+  }
+  match /rooms/{room}/members/{user} {
+   function valid(token) {
+    let path = /databases/$(database)/documents/invites/$(token);
+    return get(path).data.room == room && !('claimed' in get(path).data) && getAfter(path).data.claimed == user;
+   }
+   allow create: if request.auth != null && request.auth.uid == user && request.resource.data.keys().hasOnly(['token']) && valid(request.resource.data.token);
+   allow delete: if request.auth != null && request.auth.uid == user;
+  }
+  match /rooms/{room}/cards/{id} {
+   allow read, delete: if member(room);
+   allow create, update: if member(room) && id.matches('^[a-zA-Z0-9_-]{1,40}$') && request.resource.data.keys().hasOnly(['fav']) && request.resource.data.fav == true;
+  }
+ }
+}
